@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Live NBA Stream</title>
+  <meta name="description" content="Mobile-friendly landing page with title from URL and gated video preview." />
+  <style>
+    :root{
+      --bg:#0b0c10; --panel:#14161b; --ink:#e7e9ee; --muted:#a9afbd; --cta:#6F2E91; --cta-ink:#fff; --ring:rgba(255,255,255,.12);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#0b0c10,#101219 40%,#0b0c10);color:var(--ink);font:400 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji"}
+    .wrap{max-width:720px;margin:0 auto;padding:clamp(16px,4vw,28px);padding-bottom:72px}
+    h1{font-size:clamp(22px,6vw,34px);line-height:1.15;margin:8px 0 16px;letter-spacing:.2px}
+    .poster{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:
+      linear-gradient(180deg,rgba(0,0,0,.0),rgba(0,0,0,.35) 60%, rgba(0,0,0,.6)),
+      radial-gradient(120% 80% at 70% 10%, #2a2f3a 0, #10131a 50%, #07090f 100%);
+      box-shadow:0 8px 32px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.04);
+      cursor:pointer; user-select:none; outline:none; border:none;
+    }
+    .poster:focus-visible{box-shadow:0 0 0 3px var(--ring),0 0 0 6px rgba(111,46,145,.35)}
+    /* Fake controls bar */
+    .poster::after{content:""; position:absolute; left:0; right:0; bottom:0; height:64px;
+      background:linear-gradient(180deg, transparent, rgba(0,0,0,.55));}
+    /* Progress bar */
+    .poster::before{content:""; position:absolute; left:12px; right:12px; bottom:14px; height:6px; border-radius:999px; background:rgba(255,255,255,.15)}
+    .play{position:absolute; inset:0; margin:auto; width:min(22vw,84px); height:min(22vw,84px); border-radius:50%;
+      background:rgba(255,255,255,.92); display:grid; place-items:center; box-shadow:0 6px 20px rgba(0,0,0,.45)}
+    .play::before{content:""; display:block; width:0; height:0; border-left:22px solid #0b0c10; border-top:14px solid transparent; border-bottom:14px solid transparent; margin-left:4px}
+    .note{color:var(--muted);font-size:14px;margin:12px 2px}
+
+    /* Loading overlay */
+    .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.55);backdrop-filter:saturate(120%) blur(3px); z-index:40}
+    .hidden{display:none}
+    .spinner{width:28px;height:28px;border-radius:50%;border:3px solid #fff;border-right-color:transparent;animation:spin .8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .loading span{font-weight:600;letter-spacing:.2px}
+
+    /* Modal (native <dialog>) */
+    dialog.modal{border:none;padding:0;background:transparent}
+    dialog::backdrop{background:rgba(0,0,0,.6)}
+    .modal-card{display:flex;flex-direction:column;gap:14px; width:min(92vw,460px); margin:0 auto; padding:20px 18px 18px; border-radius:16px; background:linear-gradient(180deg,#151823,#11141d); color:var(--ink); box-shadow:0 10px 50px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.06)}
+    .modal-card h2{margin:2px 0 2px;font-size:clamp(18px,4.8vw,22px)}
+    .modal-card p{margin:0 0 6px;color:#cfd3df}
+    .cta{display:inline-block;text-align:center;text-decoration:none; font-weight:700; border-radius:12px; padding:14px 18px; background:var(--cta); color:var(--cta-ink); box-shadow:0 6px 18px rgba(111,46,145,.35);}
+    .cta:focus-visible{outline:3px solid var(--ring); outline-offset:3px}
+    .close{align-self:flex-end; appearance:none; border:none; background:transparent; color:#9aa3b2; font-size:24px; line-height:1; cursor:pointer; border-radius:10px; padding:6px}
+    .close:focus-visible{outline:3px solid var(--ring)}
+
+    /* Fallback if <dialog> unsupported */
+    .modal.fallback{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:50}
+    .modal.fallback.open{display:flex}
+
+    /* Safe-area padding on very small screens */
+    @supports(padding:max(0px)){
+      .wrap{padding-left:max(16px,env(safe-area-inset-left)); padding-right:max(16px,env(safe-area-inset-right));}
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1 id="pageTitle">Live NBA Stream</h1>
+
+    <div id="poster" class="poster" role="button" aria-label="Play video preview" tabindex="0">
+      <div class="play" aria-hidden="true"></div>
+    </div>
+
+    <p class="note">Tap the preview to start.</p>
+  </main>
+
+  <div id="loading" class="loading hidden" aria-hidden="true" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <span>Loading stream…</span>
+  </div>
+
+  <dialog id="gate" class="modal" aria-label="Account required">
+    <form method="dialog" class="modal-card">
+      <button class="close" value="cancel" aria-label="Close">×</button>
+      <h2>Account required</h2>
+      <p>You need to create an account to watch the game.</p>
+      <a class="cta" href="https://nba14.com/" target="_blank" rel="noopener">Create an account</a>
+    </form>
+  </dialog>
+
+  <script>
+    (function(){
+      const params = new URLSearchParams(location.search);
+      const title = (params.get('title') || 'Live NBA Stream').trim();
+      const pageTitleEl = document.getElementById('pageTitle');
+      pageTitleEl.textContent = title;
+      document.title = title;
+
+      const poster = document.getElementById('poster');
+      const loading = document.getElementById('loading');
+      const modal = document.getElementById('gate');
+      const closeBtn = modal.querySelector('.close');
+      const cta = modal.querySelector('.cta');
+      let timer = null;
+
+      function showLoading(){
+        loading.classList.remove('hidden');
+        loading.setAttribute('aria-hidden','false');
+        clearTimeout(timer);
+        timer = setTimeout(()=>{
+          loading.classList.add('hidden');
+          loading.setAttribute('aria-hidden','true');
+          if(typeof modal.showModal === 'function'){
+            try{ modal.showModal(); cta && cta.focus(); }catch(e){ /* no-op */ }
+          } else {
+            // Fallback for older browsers
+            modal.classList.add('fallback','open');
+          }
+        }, 2000);
+      }
+
+      function handleActivate(e){
+        if(e){
+          const isKeyboard = e.type === 'keydown' && (e.key === 'Enter' || e.key === ' ');
+          if(e.type === 'click' || isKeyboard){
+            e.preventDefault();
+            showLoading();
+          }
+        } else {
+          showLoading();
+        }
+      }
+
+      poster.addEventListener('click', handleActivate);
+      poster.addEventListener('keydown', handleActivate);
+
+      // Click outside card closes fallback modal
+      modal.addEventListener('click', (e)=>{
+        const card = modal.querySelector('.modal-card');
+        if(!card) return;
+        const r = card.getBoundingClientRect();
+        const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        if(outside && typeof modal.close === 'function') modal.close();
+      });
+
+      closeBtn.addEventListener('click', ()=>{
+        if(typeof modal.close === 'function') modal.close();
+        modal.classList.remove('open');
+      });
+    })();
+  </script>
+</body>
+</html>
